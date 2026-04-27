@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#007aff" />
+    <title>攀岩日记</title>
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="stylesheet" href="./styles.css" />
+    <style>
+      #hardFallback {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: #ffffff;
+        color: #111111;
+        padding: 20px;
+        font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+      }
+      #hardFallback h3 { margin: 0 0 8px; font-size: 18px; }
+      #hardFallback p { margin: 0 0 8px; }
+      #hardFallback.hidden { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div id="hardFallback">
+      <h3>正在加载页面...</h3>
+      <p>如果 8 秒后仍停留在此，请截图这个页面发给我。</p>
+      <p id="hardFallbackMsg">当前在初始化应用资源。</p>
+    </div>
+    <div id="bootStatus" class="boot-status hidden"></div>
+    <div id="offlineBanner" class="offline-banner hidden">当前无网络连接</div>
+
+    <section id="authView" class="auth-view">
+      <div class="auth-card">
+        <h1>攀岩日记</h1>
+        <p>记录每一次向上</p>
+        <div id="authWarning" class="auth-warning hidden"></div>
+        <div id="healthPanel" class="health-panel hidden">
+          <div class="health-head">
+            <strong>启动自检</strong>
+            <button id="rerunCheckBtn" class="mini-link" type="button">重新检测</button>
+          </div>
+          <ul id="healthList"></ul>
+        </div>
+        <form id="authForm" class="form-stack">
+          <label>邮箱<input id="emailInput" type="email" placeholder="name@example.com" required /></label>
+          <label>密码<input id="passwordInput" type="password" minlength="6" placeholder="至少 6 位" required /></label>
+          <label class="toggle-row">
+            <span>保持登录</span>
+            <input id="rememberToggle" type="checkbox" checked />
+          </label>
+          <div class="auth-actions">
+            <button id="loginBtn" class="btn primary" type="submit">登录</button>
+            <button class="btn secondary" type="button" id="registerBtn">注册</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <div id="mainView" class="app hidden">
+      <header class="nav-bar">
+        <div>
+          <h2 id="pageTitle">记录</h2>
+          <p id="pageSubtitle">本月攀爬概览</p>
+        </div>
+        <div class="header-actions">
+          <button id="syncBtn" class="icon-btn hidden" title="同步">↻</button>
+          <button id="logoutBtn" class="icon-btn" title="退出">⎋</button>
+        </div>
+      </header>
+
+      <main class="pages">
+        <section id="recordsPage" class="page active">
+          <div id="statusFilterChips" class="chips"></div>
+          <div class="record-filter-row">
+            <button id="gymFilterToggleBtn" class="chip" type="button">🏢 岩馆</button>
+            <div id="gymFilterChips" class="chips hidden"></div>
+          </div>
+          <div class="section-card pull-refresh-wrap">
+            <button id="refreshBtn" class="pull-indicator" aria-label="下拉刷新">⟳</button>
+            <ul id="climbList" class="climb-list"></ul>
+          </div>
+          <button id="startSessionFab" class="fab">开始攀爬</button>
+        </section>
+
+        <section id="calendarPage" class="page">
+          <div class="year-header month-header">
+            <button id="prevMonthBtn" class="icon-btn">‹</button>
+            <h3 id="monthTitle">2026年4月</h3>
+            <button id="nextMonthBtn" class="icon-btn">›</button>
+          </div>
+          <div class="section-card">
+            <div class="calendar-top-actions">
+              <button id="toggleYearViewBtn" class="btn secondary" type="button">年度视图</button>
+            </div>
+            <div id="monthCalendarGrid" class="month-calendar-grid"></div>
+            <div id="yearOverview" class="year-overview hidden"></div>
+            <div class="legend difficulty-legend" id="difficultyLegend"></div>
+          </div>
+        </section>
+
+        <section id="profilePage" class="page">
+          <div id="dashboardCards" class="cards-grid"></div>
+          <div class="section-card">
+            <div class="bar-header">
+              <h3>难度分布</h3>
+              <div class="segmented" id="distTypeSegment">
+                <button data-type="boulder" class="active">抱石</button>
+                <button data-type="sport">运动攀</button>
+              </div>
+            </div>
+            <div id="gradeBars" class="grade-bars"></div>
+          </div>
+          <div class="section-card profile-info">
+            <button id="manualSyncBtn" class="btn secondary">手动同步</button>
+            <p id="lastSyncText">最后同步：未同步</p>
+            <button id="privacyBtn" class="text-link">隐私声明</button>
+          </div>
+        </section>
+      </main>
+
+      <nav class="tab-bar">
+        <button class="tab-item active" data-tab="recordsPage">📝<span>记录</span></button>
+        <button class="tab-item" data-tab="calendarPage">🗓️<span>日历</span></button>
+        <button class="tab-item" data-tab="profilePage">👤<span>我的</span></button>
+      </nav>
+    </div>
+
+    <div id="sessionModal" class="modal hidden">
+      <div class="modal-backdrop"></div>
+      <section class="modal-sheet">
+        <div id="sessionSheetGrabber" class="sheet-grabber"></div>
+        <header class="modal-header">
+          <h3>攀爬日记录</h3>
+          <div class="header-actions">
+            <button id="cancelSessionBtn" class="mini-link" type="button">取消</button>
+            <button id="finishSessionBtn" class="mini-link" type="button">完成攀爬</button>
+          </div>
+        </header>
+        <section class="modal-content form-stack">
+          <label>日期<input id="sessionDateInput" type="date" required /></label>
+          <div>
+            <label>岩馆</label>
+            <button id="openGymPickerBtn" type="button" class="btn secondary picker-btn">从完整列表选择</button>
+            <div id="gymQuickList" class="chips"></div>
+            <input id="sessionGymInput" type="text" placeholder="输入拼音/中文快速筛选，或自定义岩馆" maxlength="80" required />
+          </div>
+          <div id="sessionRouteList" class="session-route-list"></div>
+          <button id="addRouteBtn" class="btn primary sticky-save" type="button">＋ 添加线路</button>
+        </section>
+      </section>
+    </div>
+
+    <div id="routeEditorModal" class="action-sheet hidden">
+      <div class="modal-backdrop"></div>
+      <div class="sheet-panel gym-picker-panel">
+        <div class="gym-picker-head">
+          <h3 id="routeEditorTitle">添加线路</h3>
+          <button id="closeRouteEditorBtn" type="button" class="mini-link">关闭</button>
+        </div>
+        <form id="routeEditorForm" class="form-stack">
+          <div>
+            <label>攀爬类型</label>
+            <div id="climbTypeSegment" class="segmented">
+              <button type="button" data-type="boulder" class="active">抱石</button>
+              <button type="button" data-type="sport">运动攀</button>
+            </div>
+          </div>
+
+          <div>
+            <label>难度</label>
+            <div id="gradeGrid" class="grade-grid"></div>
+          </div>
+
+          <div>
+            <label>完成状态</label>
+            <div id="statusCards" class="status-cards"></div>
+          </div>
+
+          <div>
+            <label>尝试次数</label>
+            <div class="stepper">
+              <button type="button" id="minusAttemptBtn">−</button>
+              <input id="attemptsInput" value="1" readonly />
+              <button type="button" id="plusAttemptBtn">＋</button>
+            </div>
+          </div>
+
+          <label id="betaWrap" class="hidden">Beta 描述<textarea id="betaInput" rows="3" maxlength="300"></textarea></label>
+          <label>线路名称<input id="routeInput" type="text" placeholder="线路名称（可选）" maxlength="80" /></label>
+          <label>备注<textarea id="noteInput" rows="4" maxlength="500"></textarea></label>
+
+          <button id="saveRouteBtn" class="btn primary" type="submit">添加</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="actionSheet" class="action-sheet hidden">
+      <div class="modal-backdrop"></div>
+      <div class="sheet-panel">
+        <p>确认删除这条记录？</p>
+        <button id="confirmDeleteBtn" class="btn danger-fill">删除</button>
+        <button id="cancelDeleteBtn" class="btn secondary">取消</button>
+      </div>
+    </div>
+
+    <div id="privacyModal" class="action-sheet hidden">
+      <div class="modal-backdrop"></div>
+      <div class="sheet-panel">
+        <h3>隐私声明</h3>
+        <p>你的数据仅存储在你自己的 Firebase 项目中，本应用不上传到第三方私有服务器。</p>
+        <button id="closePrivacyBtn" class="btn primary">我知道了</button>
+      </div>
+    </div>
+
+    <div id="gymPickerModal" class="action-sheet hidden">
+      <div class="modal-backdrop"></div>
+      <div class="sheet-panel gym-picker-panel">
+        <div class="gym-picker-head">
+          <h3>选择岩馆</h3>
+          <button id="closeGymPickerBtn" type="button" class="mini-link">关闭</button>
+        </div>
+        <input id="gymPickerSearch" type="text" placeholder="搜索岩馆（支持拼音，如 jin）" />
+        <div id="gymPickerList" class="gym-picker-list"></div>
+      </div>
+    </div>
+
+    <div id="branchPickerModal" class="action-sheet hidden">
+      <div class="modal-backdrop"></div>
+      <div class="sheet-panel gym-picker-panel">
+        <div class="gym-picker-head">
+          <h3 id="branchPickerTitle">选择分店</h3>
+          <button id="closeBranchPickerBtn" type="button" class="mini-link">关闭</button>
+        </div>
+        <div id="branchPickerList" class="gym-picker-list"></div>
+      </div>
+    </div>
+
+    <div id="discardSessionSheet" class="action-sheet hidden">
+      <div class="modal-backdrop"></div>
+      <div class="sheet-panel">
+        <p>放弃本次攀爬记录？</p>
+        <button id="confirmDiscardSessionBtn" class="btn danger-fill">放弃</button>
+        <button id="keepSessionBtn" class="btn secondary">继续记录</button>
+      </div>
+    </div>
+
+    <div id="dayDetailSheet" class="action-sheet hidden">
+      <div class="modal-backdrop"></div>
+      <div class="sheet-panel">
+        <h3 id="dayDetailTitle">4月27日 星期日</h3>
+        <p id="dayDetailGym" class="day-summary"></p>
+        <p id="dayDetailCount" class="day-summary"></p>
+        <div id="dayDetailTopGrade"></div>
+        <div id="dayDetailDistribution" class="chips"></div>
+        <button id="viewDayDetailsBtn" class="btn secondary" type="button">查看当日详情</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <script>
+      window.__APP_BOOTED__ = false;
+      window.addEventListener("DOMContentLoaded", function () {
+        var msg = document.getElementById("hardFallbackMsg");
+        if (msg) msg.textContent = "HTML 已加载，等待脚本初始化...";
+      });
+      window.addEventListener("error", function (e) {
+        var hard = document.getElementById("hardFallback");
+        var hardMsg = document.getElementById("hardFallbackMsg");
+        if (hard && hardMsg) {
+          hardMsg.textContent = "脚本错误：" + (e.message || "未知错误");
+        }
+        var el = document.getElementById("bootStatus");
+        if (!el) return;
+        el.classList.remove("hidden");
+        el.innerHTML = "页面初始化失败：<br>" + (e.message || "未知错误") + "<br><br>请尝试：<br>1) 切换网络<br>2) 刷新页面<br>3) 关闭代理/VPN后重试";
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        var hard = document.getElementById("hardFallback");
+        var hardMsg = document.getElementById("hardFallbackMsg");
+        if (hard && hardMsg) {
+          var hardReason = (e.reason && (e.reason.message || e.reason.code || String(e.reason))) || "Promise rejection";
+          hardMsg.textContent = "异步错误：" + hardReason;
+        }
+        var el = document.getElementById("bootStatus");
+        if (!el) return;
+        el.classList.remove("hidden");
+        var msg = (e.reason && (e.reason.message || e.reason.code || String(e.reason))) || "Promise rejection";
+        el.innerHTML = "脚本加载失败：<br>" + msg + "<br><br>可能是网络拦截了 Firebase CDN。";
+      });
+      setTimeout(function () {
+        if (!window.__APP_BOOTED__) {
+          var hard = document.getElementById("hardFallback");
+          var hardMsg = document.getElementById("hardFallbackMsg");
+          if (hard && hardMsg) {
+            hardMsg.textContent = "加载超时：可能是网络阻断/CDN不可达。";
+          }
+          var el = document.getElementById("bootStatus");
+          if (!el) return;
+          el.classList.remove("hidden");
+          el.innerHTML = "页面加载超时。<br>可能原因：网络阻断、CDN资源无法访问。<br><br>建议：切换网络后重试。";
+        }
+      }, 7000);
+    </script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
